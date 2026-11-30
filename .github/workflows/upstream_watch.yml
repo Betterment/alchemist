@@ -16,4 +16,4 @@ permissions:
 
 jobs:
   watch:
-    uses: Telosnex/telosnex_ci_tools/.github/workflows/upstream_watch.yml@2b3e8c2aeffd68d7aeb371c35e58699357aefffc # v0.5.25
+    uses: Telosnex/telosnex_ci_tools/.github/workflows/upstream_watch.yml@ce70699967e8bffa8e79161ce19e988740fc8339 # v0.5.26
