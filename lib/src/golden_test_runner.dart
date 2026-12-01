@@ -157,6 +157,7 @@ class FlutterGoldenTestRunner extends GoldenTestRunner {
       tester.view.resetPhysicalSize();
       addTearDown(() async {
         tester.view.resetDevicePixelRatio();
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
       });
     }
   }
