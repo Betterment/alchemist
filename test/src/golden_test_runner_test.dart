@@ -307,41 +307,41 @@ void main() {
       expect(sizeDuringTestRun, Size.zero);
     });
 
-    // These tests run in order: the first changes the text scale factor and
-    // the second verifies it was reset after the first test finished.
-    group('text scale factor', () {
-      testWidgets('is set while the golden test runs', (tester) async {
-        when(
-          () => goldenTestAdapter.pumpGoldenTest(
-            rootKey: any(named: 'rootKey'),
-            tester: any(named: 'tester'),
-            textScaleFactor: any(named: 'textScaleFactor'),
-            constraints: any(named: 'constraints'),
-            pumpBeforeTest: any(named: 'pumpBeforeTest'),
-            pumpWidget: any(named: 'pumpWidget'),
-            widget: any(named: 'widget'),
-            obscureFont: any(named: 'obscureFont'),
-            globalConfigTheme: any(named: 'globalConfigTheme'),
-            variantConfigTheme: any(named: 'variantConfigTheme'),
-            goldenTestTheme: any(named: 'goldenTestTheme'),
-          ),
-        ).thenAnswer((_) async {
-          tester.platformDispatcher.textScaleFactorTestValue = 2;
-        });
-
-        await goldenTestRunner.run(
-          tester: tester,
-          goldenPath: 'path/to/golden',
-          widget: const SizedBox(),
-          textScaleFactor: 2,
-        );
-
-        expect(tester.platformDispatcher.textScaleFactor, 2);
-      });
-
-      testWidgets('is reset after the golden test has run', (tester) async {
+    testWidgets('resets text scale factor after the test has run', (
+      tester,
+    ) async {
+      // Tear-downs run in reverse order of registration, so this check runs
+      // after the tear-down that the runner registers.
+      addTearDown(() {
         expect(tester.platformDispatcher.textScaleFactor, 1);
       });
+
+      when(
+        () => goldenTestAdapter.pumpGoldenTest(
+          rootKey: any(named: 'rootKey'),
+          tester: any(named: 'tester'),
+          textScaleFactor: any(named: 'textScaleFactor'),
+          constraints: any(named: 'constraints'),
+          pumpBeforeTest: any(named: 'pumpBeforeTest'),
+          pumpWidget: any(named: 'pumpWidget'),
+          widget: any(named: 'widget'),
+          obscureFont: any(named: 'obscureFont'),
+          globalConfigTheme: any(named: 'globalConfigTheme'),
+          variantConfigTheme: any(named: 'variantConfigTheme'),
+          goldenTestTheme: any(named: 'goldenTestTheme'),
+        ),
+      ).thenAnswer((_) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+      });
+
+      await goldenTestRunner.run(
+        tester: tester,
+        goldenPath: 'path/to/golden',
+        widget: const SizedBox(),
+        textScaleFactor: 2,
+      );
+
+      expect(tester.platformDispatcher.textScaleFactor, 2);
     });
 
     tearDownAll(() {
