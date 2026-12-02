@@ -138,6 +138,7 @@ Future<void> loadFonts() async {
 /// press interaction, all other gestures will fail, rendering the
 /// [whilePerforming] argument useless.
 @isTest
+@awaitNotRequired
 Future<void> goldenTest(
   String description, {
   required String fileName,
