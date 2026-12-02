@@ -28,7 +28,6 @@ dev_dependencies:
   very_good_analysis: ^5.1.0
 
 flutter:
-  uses-material-design: true
   # Used for readable platform golden tests.
   fonts:
     - family: Roboto
