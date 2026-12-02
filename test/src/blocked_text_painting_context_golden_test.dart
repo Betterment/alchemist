@@ -76,5 +76,40 @@ void main() {
 
       await expectLater(image, matchesGoldenFile(goldenFilePath));
     });
+
+    testWidgets('paints editable text in its text color', (tester) async {
+      await setUpSurface(tester);
+
+      const rootKey = Key('root');
+      const red = Color(0xFFFF0000);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: rootKey,
+          home: Scaffold(
+            body: TextFormField(
+              initialValue: 'red text',
+              style: const TextStyle(color: red),
+            ),
+          ),
+        ),
+      );
+
+      final image = await goldenTestAdapter.getBlockedTextImage(
+        finder: find.byKey(rootKey),
+        tester: tester,
+      );
+      addTearDown(image.dispose);
+      final bytes = await tester.runAsync(image.toByteData);
+      final pixels = bytes!.buffer.asUint8List();
+
+      var hasRedPixel = false;
+      for (var i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] == 0xFF && pixels[i + 1] == 0 && pixels[i + 2] == 0) {
+          hasRedPixel = true;
+          break;
+        }
+      }
+      expect(hasRedPixel, isTrue);
+    });
   });
 }

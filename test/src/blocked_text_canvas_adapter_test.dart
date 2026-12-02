@@ -41,6 +41,27 @@ void main() {
       ).called(1);
     });
 
+    test('drawParagraph draws a rectangle in the given text color', () {
+      const offset = ui.Offset(20, 40);
+      const textColor = ui.Color(0xFFFF0000);
+      final paragraph = MockParagraph();
+      when(() => paragraph.width).thenReturn(200);
+      when(() => paragraph.height).thenReturn(400);
+      BlockedTextCanvasAdapter(
+        parent,
+        textColor: textColor,
+      ).drawParagraph(paragraph, offset);
+      final paint =
+          verify(
+                () => parent.drawRect(
+                  offset & const ui.Size(200, 400),
+                  captureAny(),
+                ),
+              ).captured.single
+              as ui.Paint;
+      expect(paint.color, textColor);
+    });
+
     test('drawParagraph draws a rectangle for infinite width', () {
       const offset = ui.Offset(20, 40);
       final paragraph = MockParagraph();
