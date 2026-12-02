@@ -18,9 +18,15 @@ class BlockedTextPaintingContext extends PaintingContext {
     required Rect estimatedBounds,
   }) : super(containerLayer, estimatedBounds);
 
+  /// The color of the text currently painted through [canvas], if known.
+  ///
+  /// Set while painting a [RenderEditable], whose text is drawn directly on
+  /// the canvas instead of through a [RenderParagraph].
+  Color? _textColor;
+
   @override
   ui.Canvas get canvas {
-    return BlockedTextCanvasAdapter(super.canvas);
+    return BlockedTextCanvasAdapter(super.canvas, textColor: _textColor);
   }
 
   @override
@@ -28,7 +34,7 @@ class BlockedTextPaintingContext extends PaintingContext {
     return BlockedTextPaintingContext(
       containerLayer: childLayer,
       estimatedBounds: bounds,
-    );
+    ).._textColor = _textColor;
   }
 
   @override
@@ -38,6 +44,11 @@ class BlockedTextPaintingContext extends PaintingContext {
         ..color = child.text.style?.color ?? const Color(0xFF000000)
         ..isAntiAlias = false;
       canvas.drawRect(offset & child.size, paint);
+    } else if (child is RenderEditable) {
+      final previousTextColor = _textColor;
+      _textColor = child.text?.style?.color;
+      child.paint(this, offset);
+      _textColor = previousTextColor;
     } else {
       return child.paint(this, offset);
     }
@@ -62,10 +73,13 @@ class BlockedTextPaintingContext extends PaintingContext {
 /// {@endtemplate}
 class BlockedTextCanvasAdapter implements Canvas {
   /// {@macro blocked_text_canvas_adapter}
-  BlockedTextCanvasAdapter(this.parent);
+  BlockedTextCanvasAdapter(this.parent, {this.textColor});
 
   /// The parent [Canvas] that handles drawing operations
   final Canvas parent;
+
+  /// The color used to draw text blocks. Defaults to black.
+  final Color? textColor;
 
   /// Draws a rectangle on the canvas where the [paragraph]
   /// would otherwise be rendered
@@ -79,7 +93,7 @@ class BlockedTextCanvasAdapter implements Canvas {
                   : paragraph.longestLine,
               paragraph.height,
             ),
-        Paint(),
+        Paint()..color = textColor ?? const Color(0xFF000000),
       );
 
   @override
