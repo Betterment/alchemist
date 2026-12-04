@@ -20,10 +20,14 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(ui.Paint());
+      registerFallbackValue(ui.Rect.zero);
     });
 
     setUp(() {
       parent = MockCanvas();
+      when(parent.getTransform).thenReturn(
+        Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      );
       subject = BlockedTextCanvasAdapter(parent);
     });
 
@@ -31,6 +35,7 @@ void main() {
       const offset = ui.Offset(20, 40);
       final paragraph = MockParagraph();
       when(() => paragraph.width).thenReturn(200);
+      when(() => paragraph.longestLine).thenReturn(100);
       when(() => paragraph.height).thenReturn(400);
       subject.drawParagraph(paragraph, offset);
       verify(
@@ -55,6 +60,108 @@ void main() {
         ),
       ).called(1);
     });
+
+    test('unconstrained paragraphs reserve outward four-pixel cells', () {
+      final paragraph = MockParagraph();
+      when(() => paragraph.width).thenReturn(double.infinity);
+      when(() => paragraph.longestLine).thenReturn(19.49);
+      when(() => paragraph.height).thenReturn(13);
+      subject.drawParagraph(paragraph, const ui.Offset(66, 12));
+      verify(
+        () => parent.drawRect(
+          const ui.Rect.fromLTRB(66, 12, 86, 25),
+          any(that: isA<ui.Paint>()),
+        ),
+      ).called(1);
+    });
+
+    test('constrained paragraphs keep their original width', () {
+      final paragraph = MockParagraph();
+      when(() => paragraph.width).thenReturn(199.4);
+      when(() => paragraph.longestLine).thenReturn(100);
+      when(() => paragraph.height).thenReturn(14);
+      subject.drawParagraph(paragraph, const ui.Offset(20.49, 10));
+      verify(
+        () => parent.drawRect(
+          const ui.Rect.fromLTRB(20, 10, 220, 24),
+          any(that: isA<ui.Paint>()),
+        ),
+      ).called(1);
+    });
+
+    test('finite intrinsic paragraphs reserve outward four-pixel cells', () {
+      final paragraph = MockParagraph();
+      when(() => paragraph.width).thenReturn(37.49);
+      when(() => paragraph.longestLine).thenReturn(37.49);
+      when(() => paragraph.height).thenReturn(13);
+      subject.drawParagraph(paragraph, const ui.Offset(10, 12));
+      verify(
+        () => parent.drawRect(
+          const ui.Rect.fromLTRB(10, 12, 50, 25),
+          any(that: isA<ui.Paint>()),
+        ),
+      ).called(1);
+    });
+
+    test('rotated paragraphs reserve four-pixel cells', () {
+      when(parent.getTransform).thenReturn(
+        Float64List.fromList([0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      );
+      final paragraph = MockParagraph();
+      when(() => paragraph.width).thenReturn(19.49);
+      when(() => paragraph.height).thenReturn(13);
+      subject.drawParagraph(paragraph, const ui.Offset(66, 12));
+      verify(
+        () => parent.drawRect(
+          const ui.Rect.fromLTRB(66, 12, 86, 25),
+          any(that: isA<ui.Paint>()),
+        ),
+      ).called(1);
+    });
+
+    test(
+      'scaled paragraphs cover whole device pixels without anti-aliasing',
+      () {
+        when(parent.getTransform).thenReturn(
+          Float64List.fromList([
+            0.9,
+            0,
+            0,
+            0,
+            0,
+            0.9,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            10.3,
+            5.2,
+            0,
+            1,
+          ]),
+        );
+        final paragraph = MockParagraph();
+        when(() => paragraph.width).thenReturn(8.6);
+        when(() => paragraph.longestLine).thenReturn(8.6);
+        when(() => paragraph.height).thenReturn(14);
+        subject.drawParagraph(paragraph, const ui.Offset(91.1, 18));
+        final captured = verify(
+          () => parent.drawRect(captureAny(), captureAny()),
+        ).captured;
+        final rect = captured[0] as ui.Rect;
+        final paint = captured[1] as ui.Paint;
+        // Width 8.6 becomes 12, then device x 92.29..103.09 -> 92..103,
+        // device y 21.4..34.0 -> 21..34.
+        double device(double v, double s, double t) => v * s + t;
+        expect(device(rect.left, 0.9, 10.3), closeTo(92, 1e-9));
+        expect(device(rect.right, 0.9, 10.3), closeTo(103, 1e-9));
+        expect(device(rect.top, 0.9, 5.2), closeTo(21, 1e-9));
+        expect(device(rect.bottom, 0.9, 5.2), closeTo(34, 1e-9));
+        expect(paint.isAntiAlias, isFalse);
+      },
+    );
 
     test('clipPath delegates to parent implementation', () {
       final path = ui.Path();

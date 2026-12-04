@@ -37,7 +37,17 @@ class BlockedTextPaintingContext extends PaintingContext {
       final paint = Paint()
         ..color = child.text.style?.color ?? const Color(0xFF000000)
         ..isAntiAlias = false;
-      canvas.drawRect(offset & child.size, paint);
+      final rect = offset & child.size;
+      // Avoid a platform-dependent fractional right edge for widget text.
+      canvas.drawRect(
+        Rect.fromLTRB(
+          rect.left,
+          rect.top,
+          rect.right.ceilToDouble(),
+          rect.bottom,
+        ),
+        paint,
+      );
     } else {
       return child.paint(this, offset);
     }
@@ -70,17 +80,79 @@ class BlockedTextCanvasAdapter implements Canvas {
   /// Draws a rectangle on the canvas where the [paragraph]
   /// would otherwise be rendered
   @override
-  void drawParagraph(ui.Paragraph paragraph, ui.Offset offset) =>
-      parent.drawRect(
-        offset &
-            Size(
-              paragraph.width.isFinite
-                  ? paragraph.width
-                  : paragraph.longestLine,
-              paragraph.height,
-            ),
-        Paint(),
-      );
+  void drawParagraph(ui.Paragraph paragraph, ui.Offset offset) {
+    final width = paragraph.width.isFinite
+        ? paragraph.width
+        : paragraph.longestLine;
+    final transform = parent.getTransform();
+    final rotated = transform[1].abs() > 0.01 || transform[4].abs() > 0.01;
+    // Paragraphs with intrinsic width may report infinity or exactly their
+    // longest line. Both need an outward width cell to mask the same pixels
+    // across operating systems. Keep wider, constrained paragraph masks at
+    // their supplied width; their text may wrap inside that rectangle.
+    final maskWidth =
+        rotated ||
+            !paragraph.width.isFinite ||
+            paragraph.width == paragraph.longestLine
+        ? (width / 4).ceilToDouble() * 4
+        : width;
+    final rect = offset & Size(maskWidth, paragraph.height);
+    final scaleX = transform[0];
+    final scaleY = transform[5];
+    final scaled = (scaleX - 1).abs() > 0.0001 || (scaleY - 1).abs() > 0.0001;
+    if (!rotated && scaled && scaleX != 0 && scaleY != 0) {
+      parent.drawRect(_pixelAlignedRect(rect, transform), _scaledMaskPaint);
+      return;
+    }
+    parent.drawRect(
+      Rect.fromLTRB(
+        rect.left.roundToDouble(),
+        rect.top,
+        rect.right.roundToDouble(),
+        rect.bottom,
+      ),
+      Paint(),
+    );
+  }
+
+  /// Paint for masks under a scale: no anti-aliasing, so a mask covers whole
+  /// pixels and every platform draws the same pixels.
+  static final Paint _scaledMaskPaint = Paint()..isAntiAlias = false;
+
+  /// [rect] with its edges moved to whole pixels after [transform], in local
+  /// coordinates. [transform] has no rotation.
+  ///
+  /// Under a scale, edges rounded in local coordinates land between pixels.
+  /// Anti-aliased edge pixels then differ between platforms.
+  static Rect _pixelAlignedRect(Rect rect, Float64List transform) {
+    final scaleX = transform[0];
+    final scaleY = transform[5];
+    final translateX = transform[12];
+    final translateY = transform[13];
+    final device = Rect.fromPoints(
+      Offset(rect.left * scaleX + translateX, rect.top * scaleY + translateY),
+      Offset(
+        rect.right * scaleX + translateX,
+        rect.bottom * scaleY + translateY,
+      ),
+    );
+    final aligned = Rect.fromLTRB(
+      device.left.roundToDouble(),
+      device.top.roundToDouble(),
+      device.right.roundToDouble(),
+      device.bottom.roundToDouble(),
+    );
+    return Rect.fromPoints(
+      Offset(
+        (aligned.left - translateX) / scaleX,
+        (aligned.top - translateY) / scaleY,
+      ),
+      Offset(
+        (aligned.right - translateX) / scaleX,
+        (aligned.bottom - translateY) / scaleY,
+      ),
+    );
+  }
 
   @override
   void clipPath(ui.Path path, {bool doAntiAlias = true}) =>
