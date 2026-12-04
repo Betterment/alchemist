@@ -20,6 +20,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(ui.Paint());
+      registerFallbackValue(ui.Rect.zero);
     });
 
     setUp(() {
@@ -117,6 +118,50 @@ void main() {
         ),
       ).called(1);
     });
+
+    test(
+      'scaled paragraphs cover whole device pixels without anti-aliasing',
+      () {
+        when(parent.getTransform).thenReturn(
+          Float64List.fromList([
+            0.9,
+            0,
+            0,
+            0,
+            0,
+            0.9,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            10.3,
+            5.2,
+            0,
+            1,
+          ]),
+        );
+        final paragraph = MockParagraph();
+        when(() => paragraph.width).thenReturn(8.6);
+        when(() => paragraph.longestLine).thenReturn(8.6);
+        when(() => paragraph.height).thenReturn(14);
+        subject.drawParagraph(paragraph, const ui.Offset(91.1, 18));
+        final captured = verify(
+          () => parent.drawRect(captureAny(), captureAny()),
+        ).captured;
+        final rect = captured[0] as ui.Rect;
+        final paint = captured[1] as ui.Paint;
+        // Width 8.6 becomes 12, then device x 92.29..103.09 -> 92..103,
+        // device y 21.4..34.0 -> 21..34.
+        double device(double v, double s, double t) => v * s + t;
+        expect(device(rect.left, 0.9, 10.3), closeTo(92, 1e-9));
+        expect(device(rect.right, 0.9, 10.3), closeTo(103, 1e-9));
+        expect(device(rect.top, 0.9, 5.2), closeTo(21, 1e-9));
+        expect(device(rect.bottom, 0.9, 5.2), closeTo(34, 1e-9));
+        expect(paint.isAntiAlias, isFalse);
+      },
+    );
 
     test('clipPath delegates to parent implementation', () {
       final path = ui.Path();

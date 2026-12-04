@@ -97,6 +97,13 @@ class BlockedTextCanvasAdapter implements Canvas {
         ? (width / 4).ceilToDouble() * 4
         : width;
     final rect = offset & Size(maskWidth, paragraph.height);
+    final scaleX = transform[0];
+    final scaleY = transform[5];
+    final scaled = (scaleX - 1).abs() > 0.0001 || (scaleY - 1).abs() > 0.0001;
+    if (!rotated && scaled && scaleX != 0 && scaleY != 0) {
+      parent.drawRect(_pixelAlignedRect(rect, transform), _scaledMaskPaint);
+      return;
+    }
     parent.drawRect(
       Rect.fromLTRB(
         rect.left.roundToDouble(),
@@ -105,6 +112,45 @@ class BlockedTextCanvasAdapter implements Canvas {
         rect.bottom,
       ),
       Paint(),
+    );
+  }
+
+  /// Paint for masks under a scale: no anti-aliasing, so a mask covers whole
+  /// pixels and every platform draws the same pixels.
+  static final Paint _scaledMaskPaint = Paint()..isAntiAlias = false;
+
+  /// [rect] with its edges moved to whole pixels after [transform], in local
+  /// coordinates. [transform] has no rotation.
+  ///
+  /// Under a scale, edges rounded in local coordinates land between pixels.
+  /// Anti-aliased edge pixels then differ between platforms.
+  static Rect _pixelAlignedRect(Rect rect, Float64List transform) {
+    final scaleX = transform[0];
+    final scaleY = transform[5];
+    final translateX = transform[12];
+    final translateY = transform[13];
+    final device = Rect.fromPoints(
+      Offset(rect.left * scaleX + translateX, rect.top * scaleY + translateY),
+      Offset(
+        rect.right * scaleX + translateX,
+        rect.bottom * scaleY + translateY,
+      ),
+    );
+    final aligned = Rect.fromLTRB(
+      device.left.roundToDouble(),
+      device.top.roundToDouble(),
+      device.right.roundToDouble(),
+      device.bottom.roundToDouble(),
+    );
+    return Rect.fromPoints(
+      Offset(
+        (aligned.left - translateX) / scaleX,
+        (aligned.top - translateY) / scaleY,
+      ),
+      Offset(
+        (aligned.right - translateX) / scaleX,
+        (aligned.bottom - translateY) / scaleY,
+      ),
     );
   }
 
