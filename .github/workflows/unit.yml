@@ -29,8 +29,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Telosnex/telosnex_ci_tools/actions/setup-flutter@ce70699967e8bffa8e79161ce19e988740fc8339 # v0.5.26
-      - uses: Telosnex/telosnex_ci_tools/actions/lint@ce70699967e8bffa8e79161ce19e988740fc8339 # v0.5.26
+      - uses: Telosnex/telosnex_ci_tools/actions/setup-flutter@c3a786b32e7080770fad75d56fb6a0c43755ed1f # v0.5.27
+      - uses: Telosnex/telosnex_ci_tools/actions/lint@c3a786b32e7080770fad75d56fb6a0c43755ed1f # v0.5.27
       - run: flutter pub get
       # Generated files (first line "// GENERATED ...") keep their generator's
       # layout.
